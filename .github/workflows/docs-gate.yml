@@ -41,9 +41,17 @@ jobs:
         with:
           persist-credentials: false
 
+      # `package-manager-cache: false` is required, not tidiness. The root
+      # package.json declares `packageManager: pnpm@10.28.0`, so setup-node
+      # defaults to caching that package manager and fails the step with
+      # `Unable to locate executable file: pnpm` — which is exactly what
+      # happened on the first real run (2026-11-28, run 46164662772). This
+      # workflow installs nothing, so it has no store to cache; asking for the
+      # cache is the only thing that pulls pnpm into the picture at all.
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+          package-manager-cache: false
 
       # Ubuntu 镜像自带 python3；显式写出来是为了让"缺解释器"这件事在日志里
       # 出现在这一行，而不是伪装成下游那句"命令找不到"。
