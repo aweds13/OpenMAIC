@@ -99,6 +99,9 @@
 
   ⇒ 判据是：**只有 `schedule` 的工作流，从非默认分支永远不会被收录** —— 定时任务本来就只在
   默认分支上跑，GitHub 不给它从别的分支进清单的机会。带 `push` / `pull_request` 的，推一次就注册。
+  ★ 这条做过二次确认：把 `has_issues` 从 `False` 改回 `True`（脱离 fork 时 GitHub 顺手关了它）之后
+  重查，那两个仍是 404 ⇒ **跟 issues 开没开无关**，就是触发器类型。（两个都只有每日/每周 `cron`，
+  且在本仓 0 个 issue 的情况下本来也没事可做；真要它们跑，得让文件进 `main`。）
 
   ★ **别拿注册项里的 `html_url` 当来源**：`docs-gate` 那条的 `html_url` 是
   `https://github.com/aweds13/OpenMAIC/blob/main/.github/workflows/docs-gate.yml`，而那个文件在
