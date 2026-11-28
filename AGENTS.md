@@ -122,6 +122,8 @@
 - **五层 `docs/` 全绿**：`pnpm check:docs` → `192 条引用（断链 0 处）` + `PASS ✅`（2026-11-28 在 `upgrade/v1.5.0` 上复测）。★ 这个数**会漂** —— 每次加一个被反引号点名的源文件它就 +1：同日先后量到 188 与 192，差的四条就是同一笔改动里新写进 `docs/research/二开指南差异-官方vs我方.md` 的。所以只写带日期的读数，不写「应当是多少」。
   ★ 2026-11-28 起它**真的会跑**，而且是两层：`pnpm check:docs` 是跨平台包装（Windows 上是 `python`、Linux 上是 `python3`，写死任一个都会在另一半上失效）；它既挂在 `ci.yml` 的 `lint` job 并行段，也挂在独立工作流 `.github/workflows/docs-gate.yml`。
   ★ 为什么要独立一份：`ci.yml` 的 `on.push.branches` 只列 `main` 与 `integration/*`，本仓真正在动的 `upgrade/*` **一次都不触发**（2026-11-28 实测：`gh run list --branch upgrade/v1.5.0` 空，最近 10 次 run 全在 main，最后一次 2026-10-30）。独立那份给所有分支触发，不装依赖，冷启动十几秒。在那之前它只是四步清单里的一行，没有任何东西执行它 —— 断了引用、约定了规则没标来源，都要等到有人碰巧翻开那一页才发现。
+  ★★ **2026-11-29 云上第一次真跑并通过**（`upgrade/v1.5.0` push 触发，run `46164944440`）：四步全绿，日志原文 `Python 3.14.4` / `[info] 引用完整性：这次实际检查了 192 条引用（断链 0 处）` / `LAYER CHECKS: PASS ✅`。本地与云上同一个数，说明跨平台包装真的等价。
+  ★ 首跑红过一次，根因值得记：`actions/setup-node@v5` 读到根 `package.json` 的 `packageManager: pnpm@10.28.0` 就默认 `package-manager-cache: true`，于是去找 pnpm 并建 pnpm store 缓存，而这个工作流**不装依赖**、根本没有 store 可缓存 ⇒ `##[error]Unable to locate executable file: pnpm`。修法是在 `with:` 里写 `package-manager-cache: false`。★ 这条坑的形态是「一个**没装**工具的工作流，因为仓库级元数据被拖进那个工具的世界」—— 同一个仓库里 `setup-workspace` 复合 action 之所以没事，是因为它真的先跑了 `pnpm/action-setup@v5`。
 - ★★ **本机跑测试的两个假红源**（2026-11-26 逐个查实，都不是代码问题）：
   1. **`DATABASE_URL` 会改变单测路径**。`lib/server/model-config/runtime.ts` 的
      `backgroundWorkspaceId()` 在变量非空时走 `canonicalizeStoredOwner()` → `pool.query`；
