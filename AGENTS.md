@@ -86,11 +86,24 @@
   ★ 脱离之后 Actions **立刻恢复**：同一个 `ci.yml` 的 dispatch 从 422 变
   `422 Workflow does not have 'workflow_dispatch' trigger`（这是对的，说明校验走到了触发器那一步），
   有 `workflow_dispatch` 的四个立刻 204 并真的跑起来。
-- ★★ **GitHub 只从默认分支读工作流清单**（2026-11-29 实测）。`docs-gate.yml` /
-  `issue-reminders.yml` / `maintainer-digest.yml` 在 `upgrade/v1.5.0` 上，但
-  `GET /actions/workflows` 恒 8 个（`main` 上的那 8 个），对这三个 dispatch 全 **404**。
-  ⇒ 想让新工作流被注册，文件必须先进 `main`（或推一次触发它的分支事件）。
-  ★ 别把「文件在仓库里」当成「工作流已注册」——用 `GET /actions/workflows` 的点名清单核对。
+- ★★ **一个工作流会不会被注册，看的是「触发器里有没有分支事件」，不是「文件在不在 `main`」**
+  （2026-11-29 实测，两次自我更正后落定的口径）。同名三个文件都只在 `upgrade/v1.5.0` 上、
+  都不在 `main` 上，结局却分成两半：
+
+  | 文件 | 触发器 | `GET /actions/workflows` |
+  |---|---|---|
+  | `docs-gate.yml` | `push` / `pull_request` / `workflow_dispatch` | **注册了**（`id 433863685`，push 时被带进来） |
+  | `issue-triage.yml` | `issues` / `workflow_dispatch` | 注册了（它同时也在 `main` 上） |
+  | `issue-reminders.yml` | `schedule` / `workflow_dispatch` | **404** |
+  | `maintainer-digest.yml` | `schedule` / `workflow_dispatch` | **404** |
+
+  ⇒ 判据是：**只有 `schedule` 的工作流，从非默认分支永远不会被收录** —— 定时任务本来就只在
+  默认分支上跑，GitHub 不给它从别的分支进清单的机会。带 `push` / `pull_request` 的，推一次就注册。
+
+  ★ **别拿注册项里的 `html_url` 当来源**：`docs-gate` 那条的 `html_url` 是
+  `https://github.com/aweds13/OpenMAIC/blob/main/.github/workflows/docs-gate.yml`，而那个文件在
+  `main` 上**根本不存在** —— 这个 URL 是按默认分支拼的，跟它实际被哪条分支带进来无关。
+  同理，别把「文件在仓库里」当成「工作流已注册」，用 `GET /actions/workflows` 的点名清单核对。
 
 - **上游 v1.5.0 已合入并推送**。远端 `mine` 有两条分支：`upgrade/v1.3.0` = 合入前的分叉 HEAD、
   `upgrade/v1.5.0` = 合入结果。★ 笔数与哈希**会漂**，不要照抄，以
