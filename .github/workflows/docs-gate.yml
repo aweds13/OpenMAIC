@@ -1,0 +1,56 @@
+name: Docs Gate
+
+# 五层文档门禁。独立成一个工作流，而不是只挂在 ci.yml 的 lint job 里，原因是
+# 两件事叠在一起：
+#
+#   · ci.yml 的 `on.push.branches` 只列 main 与 integration/*，本仓的工作分支
+#     （upgrade/*）push 进去**一次都不触发**。实测 2026-11-28：`gh run list
+#     --repo aweds13/OpenMAIC --branch upgrade/v1.5.0` 空，最近 10 次 run 全在
+#     main，最后一次是 2026-10-30。所以"接进 CI"在那些分支上等于没接。
+#   · ci.yml 一次要跑 4 个分片的单测、7 个包的 typecheck、E2E 与镜像构建。就算
+#     把 upgrade/* 加进触发列表，文档红了也会被淹在一屏别的东西里。
+#
+# 这个工作流只做一件事，因此没有理由不给它 `branches: ['**']`：
+# 它不装依赖（check-layers.py 只用 Python 标准库，check-docs.mjs 只用 node
+# 内置模块），冷启动十几秒。
+#
+# 判据不在这个文件里。它调用 `pnpm check:docs`，也就是 `scripts/check-docs.mjs`
+# → `scripts/check-layers.py`。改判据只改那一份。
+
+on:
+  push:
+    # 所有分支都要跑：这个仓真正在动的是 upgrade/*，而它恰恰不在 ci.yml 的列表里。
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  layers:
+    name: 五层文档对齐
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      # Ubuntu 镜像自带 python3；显式写出来是为了让"缺解释器"这件事在日志里
+      # 出现在这一行，而不是伪装成下游那句"命令找不到"。
+      - name: Check the interpreter is there
+        run: python3 --version
+
+      # 不装依赖：这条链上两个脚本都只用各自语言的标准库 / 内置模块。
+      # 少一步 install，就少一次"因为装依赖失败而看不出文档红没红"。
+      - name: Five-layer document gate
+        run: node scripts/check-docs.mjs
