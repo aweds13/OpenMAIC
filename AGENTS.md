@@ -98,7 +98,8 @@
   `api.github.com` 也正常 ⇒ 表现是「`api` 能查、`git push` 却 21 秒超时」。修法：
   `git -c http.curloptResolve=github.com:443:$(nslookup github.com | grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}' | head -1) <cmd>`
   （`git` 没有 `-4`；`-c http.version=HTTP/1.1` 是另一件事，两者可以一起给）。
-- **五层 `docs/` 全绿**：`check-layers.py` → `188 条引用（断链 0 处）` + `PASS ✅`（2026-11-26 在 `upgrade/v1.5.0` 上复测）。★ 这个数**会漂** —— 每次加一个被反引号点名的源文件它就 +1，写进文档时带日期。
+- **五层 `docs/` 全绿**：`pnpm check:docs` → `192 条引用（断链 0 处）` + `PASS ✅`（2026-11-28 在 `upgrade/v1.5.0` 上复测）。★ 这个数**会漂** —— 每次加一个被反引号点名的源文件它就 +1：同日先后量到 188 与 192，差的四条就是同一笔改动里新写进 `docs/research/二开指南差异-官方vs我方.md` 的。所以只写带日期的读数，不写「应当是多少」。
+  ★ 2026-11-28 起它**真的会跑**：`pnpm check:docs` 是跨平台包装（Windows 上是 `python`、Linux 上是 `python3`，写死任一个都会在另一半上失效），已挂在 `lint` job 的并行段里。在那之前它只是四步清单里的一行，没有任何东西执行它 —— 断了引用、约定了规则没标来源，都要等到有人碰巧翻开那一页才发现。
 - ★★ **本机跑测试的两个假红源**（2026-11-26 逐个查实，都不是代码问题）：
   1. **`DATABASE_URL` 会改变单测路径**。`lib/server/model-config/runtime.ts` 的
      `backgroundWorkspaceId()` 在变量非空时走 `canonicalizeStoredOwner()` → `pool.query`；
@@ -240,7 +241,7 @@ D1–D5 通、D6（自评一次没采）/ D7（19 个练习只有 1 份 `result.
 
 三条铁律，**命令原文、报错原文、实测数字、判据全部在 `docs/implementation/自检.md` §8**（原 §3 整段搬去的就是）：
 
-1. **§3.1 先跑测试，别先跑产品** —— 改完固定四步、顺序不要换：prettier → `npx tsc --noEmit`（必须 0 error）→ `node scripts/check-i18n-keys.mjs` → `python -X utf8 scripts/check-layers.py`（末行要 `LAYER CHECKS: PASS ✅`）；看到红**先单跑那一个文件**（`npx vitest run tests/agent-runtime/generation-tools.test.ts` 这种单个路径）—— 本机全量有 Windows 环境假红，CI 才是判据。
+1. **§3.1 先跑测试，别先跑产品** —— 改完固定四步、顺序不要换：prettier → `npx tsc --noEmit`（必须 0 error）→ `node scripts/check-i18n-keys.mjs` → `pnpm check:docs`（末行要 `LAYER CHECKS: PASS ✅`）。★ 最后这一条 **CI 也跑**（`lint` job），所以「本地忘了跑」不再等于「没人跑」；看到红**先单跑那一个文件**（`npx vitest run tests/agent-runtime/generation-tools.test.ts` 这种单个路径）—— 本机全量有 Windows 环境假红，CI 才是判据。
 2. **§3.2 然后重启，这一步不能省** —— `lib/**`、`app/**` 一律整台 `next dev` 重启（`lib/server/agent-runtime/**` **不会热重载**）；修完不重启＝白修。第一站永远是 `local_services`，别再拿 `curl :3000/workspace` 当判据。
 3. **§3.3 真话在数据库里，不在日志里** —— 「agent 到底做了什么」只有 `agent_session_events` 能查（工具名、入参、结果全在里面）；量 token 用 `data/usage/*.jsonl`，**上下文 = `inputTokens` 一个数字，别加 `cacheReadTokens`**。
 
@@ -355,7 +356,7 @@ D1–D5 通、D6（自评一次没采）/ D7（19 个练习只有 1 份 `result.
      且 `NEXT_PUBLIC_*` 是**构建期内联**）。
    改包内代码的代价：`git diff v1.3.0 HEAD -- packages/` 会不再为空，合并时要单独看。
 3. node node_modules/prettier/bin/prettier.cjs --write <改过的文件>
-   npx tsc --noEmit  +  node scripts/check-i18n-keys.mjs  +  python -X utf8 scripts/check-layers.py
+   npx tsc --noEmit  +  node scripts/check-i18n-keys.mjs  +  pnpm check:docs
 4. 重启 next dev（§3.2）—— agent-runtime 不热重载；改了插件见 `docs/implementation/DSH宿主.md`
 5. curl /api/whoami 确认开关进去了
 6. 要真跑一遍：让用户在工作台里跑，然后**用 §3.3 的 SQL 查事件流**下结论

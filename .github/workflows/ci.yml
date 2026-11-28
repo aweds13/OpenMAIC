@@ -159,15 +159,25 @@ jobs:
           fi
           echo "Tracked package files match the commit under test."
 
-      # These four do not share state. Sequential they were ~2 minutes; the
+      # These five do not share state. Sequential they were ~2 minutes; the
       # slowest (ESLint) is the new bound.
-      - name: Prettier, ESLint, TypeScript, i18n
+      #
+      # `docs` is the five-layer document gate (scripts/check-layers.py). It sat
+      # in the manual four-step list for months and nothing ran it: the only
+      # automated doc check was docs-map-coverage.test.ts, which answers "is
+      # every new file mentioned somewhere", not "do the layer invariants
+      # hold". A broken reference or an unlabelled convention rule therefore
+      # survived until a human happened to read the file. The wrapper picks a
+      # working interpreter (python3 on Linux, python on Windows) so one
+      # command works in both places; the criteria stay in the .py file.
+      - name: Prettier, ESLint, TypeScript, i18n, docs
         run: |
           scripts/ci-run-parallel.sh \
             'prettier' 'pnpm check' \
             'eslint' 'pnpm lint' \
             'tsc' 'npx tsc --noEmit' \
-            'i18n' 'pnpm check:i18n-keys'
+            'i18n' 'pnpm check:i18n-keys' \
+            'docs' 'pnpm check:docs'
 
   # The root suite was ~10 minutes serial. Each shard is its own runner, so
   # shards never compete for CPU (running root vitest alongside the storage

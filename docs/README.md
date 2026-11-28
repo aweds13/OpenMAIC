@@ -45,10 +45,12 @@
 node node_modules/prettier/bin/prettier.cjs --write <改过的文件>   # 只管代码，*.md 它不看
 npx tsc --noEmit
 node scripts/check-i18n-keys.mjs
-python -X utf8 scripts/check-layers.py     # ← 这个目录自己的门禁
+pnpm check:docs                            # ← 这个目录自己的门禁
 ```
 
-★ 第一步对本文档**不管用**：`.prettierignore` 有 `*.md` ⇒ `--check` 恒绿，写坏了也不报。文档的判据是最后一条与人眼。
+★ 第一步对本文档**不管用**：`.prettierignore` 有 `*.md` ⇒ `--check` 恒绿，写坏了也不报。
+
+★ 最后一条 **CI 也跑**（`lint` job 的并行段，名字叫 `docs`），所以这四步里只有它不需要靠人记得。`pnpm check:docs` 是一层跨平台包装（`scripts/check-docs.mjs`）：Linux 上找 `python3`、Windows 上找 `python`，写死任一个都会在另一半上失效。判据一个字都不在包装里，全在 `scripts/check-layers.py`。
 
 最后一条会检查：需求编号闭合、规格条款都能追溯到需求、约定层的每条规则都标了来源、契约层文件齐全、反引号里的 md 文件名引用都真实存在、覆盖矩阵包含全部声明过的域（域号从 spec 追踪派生，不写死上限）。末行 `LAYER CHECKS: PASS ✅` 才算数。
 

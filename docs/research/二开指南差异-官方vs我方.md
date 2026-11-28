@@ -482,7 +482,7 @@ OpenMAIC 仓里也**没有** `gates/`、`pipeline.toml`、`tools/wb_*`（`ls -d`
 
 | 我方判据 | 说明 | 官方对应 |
 | --- | --- | --- |
-| check_layers.py（五层文档对齐 + 156 条引用判链）| 已在 OpenMAIC 仓跑通 `156 条引用（断链 0 处）/ LAYER CHECKS: PASS`，但**没接进 npm script、也没接进 CI**（`grep -rn "check-layers" package.json .github/` 空）| 无 |
+| check_layers.py（五层文档对齐 + 引用完整性判链）| 当时跑通 `156 条引用（断链 0 处）/ LAYER CHECKS: PASS`，但没接进 npm script、也没接进 CI。**2026-11-28 已接上**：`pnpm check:docs` + `lint` job 第六路，届时读数 188 条（见 §6.1）| 无 |
 | 五层 docs 体系（38 个文件：intention/specification/contracts/implementation/taste）| 上游 docs/ 树为空 | 无 |
 | 复盘/ 结论库、AGENTS.md 303 行维护手册（相对上游 +295 −19）| 上游 AGENTS.md 只 27 行，是给 Codex review 的规则 | 无 |
 | 22 道门本体 | 覆盖 engineering 仓，不覆盖 OpenMAIC | 无 |
@@ -495,20 +495,22 @@ OpenMAIC 仓里也**没有** `gates/`、`pipeline.toml`、`tools/wb_*`（`ls -d`
 
 按「补了立刻有价值」排序，每件都给文件与命令。
 
-### 6.1 把 check-layers 接成闸门（1 小时，零风险）
+### 6.1 把 check-layers 接成闸门 —— **2026-11-28 已做**
 
-现在它有工具没闸门：OpenMAIC 仓 `scripts/check-layers.py` 341 行，跑得出 PASS，但没人自动跑它。
+原判断成立：`scripts/check-layers.py` 跑得出 PASS，但没人自动跑它（`grep -rn "check-layers" package.json .github/` 空）。
 
-- 文件 `D:/文档/jelly_ware/program/OpenMAIC/package.json`，scripts 里加：
-  ```
-  "check:layers": "python -X utf8 scripts/check-layers.py",
-  ```
-- 文件 `D:/文档/jelly_ware/program/OpenMAIC/.github/workflows/ci.yml`，`lint` job 的并行段（`:165-168` 附近）加一路：
-  ```
-  - name: Layers
-    run: python -X utf8 scripts/check-layers.py
-  ```
-- 验证：`python -X utf8 scripts/check-layers.py` → 末行必须是 `LAYER CHECKS: PASS ✅`
+实际做法与原方案不同的一点：**没有直接把 `python` 写进脚本**。解释器名字在两边不一样 —— Windows 上是 `python`（`python3` 是 Microsoft Store 的占位别名，跑起来只提示去装应用），Ubuntu 上是 `python3`（`python` 不保证存在）。写死任一个都会在另一半上失效，而失效的样子是「命令找不到」，很容易被读成「这次不用跑」。所以加了一层跨平台包装：
+
+- `scripts/check-docs.mjs`：按 `python3` → `python` → `py -3` 找第一个**真能跑**的解释器（用 `-c ` 探针），透传输出与退出码；一个都找不到时 **退 2 而不是 0**。
+- `package.json` 加 `"check:docs": "node scripts/check-docs.mjs"`。
+- `.github/workflows/ci.yml` 的 `lint` job 并行段加第六路 `'docs' 'pnpm check:docs'`。
+- 三处说明同步改指 `pnpm check:docs`：`AGENTS.md` §3.1 与 §7 第 3 步、`docs/README.md` 的维护四步、`docs/文档架构.md` 的判据行。
+
+验证（都做过，含负向）：
+- `pnpm check:docs` → `188 条引用（断链 0 处）` + `LAYER CHECKS: PASS ✅`，EXIT=0。
+- 往 `docs/README.md` 追加一条指向不存在文件的引用 → `189 条引用（断链 1 处）` + `FAIL ❌`，EXIT=1；删回去 → EXIT=0。
+- 走 CI 的真实执行路径 `scripts/ci-run-parallel.sh 'docs' 'pnpm check:docs'` 复跑上面两种情形，分别 EXIT=0 / EXIT=1（`ci-run-parallel.sh` 用 `bash -c` 起子 shell，`pnpm` 的ELIFECYCLE 也不会被吞掉）。
+- `npx prettier --check scripts/check-docs.mjs` 与 `npx eslint scripts/check-docs.mjs` 均 rc=0；`tests/agent-runtime/docs-map-coverage.test.ts` 仍 6 passed。
 
 ### 6.2 让 CI 真正跑在我们的分支上（30 分钟，改变最大）
 
