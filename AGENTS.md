@@ -69,7 +69,28 @@
 
 ---
 
-## 0.1 当前状态（2026-11-26）
+## 0.1 当前状态（2026-11-29）
+
+- ★★ **仓库已脱离 fork 网络**（2026-11-29）。`aweds13/OpenMAIC` 现在是独立仓库：
+  `fork=False`、`parent` 为 `null`、`network_count=0`。git 对象一个没丢
+  （脱离前后逐一比对：**330 个分支 + 148 个 tag 的 hash 全同**），10 个 label 也都在。
+  代价：原来的 1 个已关闭验证 PR 与 star/watcher 计数归零（都是 0 或无用）。
+  ★ **为什么必须脱离**：GitHub 对所有 fork 关掉了 Actions
+  （横幅原文 `Workflows are not currently being run on this fork due to the scale of
+  GitHub Actions usage.`），`POST …/dispatches` 恒回 422 `Actions has been disabled for
+  this repository.`。**Settings 里的两个开关都不是它**：`actions/permissions` 的
+  `{enabled:true,allowed_actions:"all"}` 一直是对的（关掉再开、读回都 204，dispatch 仍 422），
+  `actions/permissions/workflow` 只是默认 token 权限。API **没有** detach 端点
+  （`/leave_fork_network`、`DELETE /fork`、`/detach` 全 404），只能网页
+  **Settings → General → Danger Zone → Leave fork network**（不可逆）。
+  ★ 脱离之后 Actions **立刻恢复**：同一个 `ci.yml` 的 dispatch 从 422 变
+  `422 Workflow does not have 'workflow_dispatch' trigger`（这是对的，说明校验走到了触发器那一步），
+  有 `workflow_dispatch` 的四个立刻 204 并真的跑起来。
+- ★★ **GitHub 只从默认分支读工作流清单**（2026-11-29 实测）。`docs-gate.yml` /
+  `issue-reminders.yml` / `maintainer-digest.yml` 在 `upgrade/v1.5.0` 上，但
+  `GET /actions/workflows` 恒 8 个（`main` 上的那 8 个），对这三个 dispatch 全 **404**。
+  ⇒ 想让新工作流被注册，文件必须先进 `main`（或推一次触发它的分支事件）。
+  ★ 别把「文件在仓库里」当成「工作流已注册」——用 `GET /actions/workflows` 的点名清单核对。
 
 - **上游 v1.5.0 已合入并推送**。远端 `mine` 有两条分支：`upgrade/v1.3.0` = 合入前的分叉 HEAD、
   `upgrade/v1.5.0` = 合入结果。★ 笔数与哈希**会漂**，不要照抄，以
